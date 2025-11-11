@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LegacyBuilt Command OS — Content Vault v3.2.9</title>
+  <meta name="theme-color" content="#16161a" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    body { margin: 0; background:#fafafa; color:#111827; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand .dot { width:10px; height:10px; border-radius:999px; background:#a855f7; }
+    .title { font-weight:800; font-size:24px; margin:8px 0 2px; }
+    .sub { color:#6b7280; font-size:13px; }
+    .footer { margin-top: 24px; color:#6b7280; font-size:12px; }
+  </style>
+
+  <!-- Namespaced styles for the Content Vault -->
+  <style>
+    .lbcv-container { max-width: 1200px; margin: 24px auto; padding: 16px; }
+    .lbcv-h1 { font-size: 24px; font-weight: 800; margin: 0 0 10px; }
+    .lbcv-muted { color: #6b7280; font-size: 12px; }
+    .lbcv-card { border: 1px solid #e5e7eb; border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); background: #fff; }
+    .lbcv-grid { display: grid; gap: 12px; }
+    .lbcv-grid-4 { grid-template-columns: 1fr; }
+    @media(min-width: 900px){ .lbcv-grid-4 { grid-template-columns: repeat(4, 1fr); } }
+    .lbcv-input, .lbcv-select, .lbcv-textarea { width: 100%; border: 1px solid #e5e7eb; border-radius: 16px; padding: 12px 14px; font-size: 14px; }
+    .lbcv-textarea { height: 160px; resize: vertical; }
+    .lbcv-btn { border: 1px solid #e5e7eb; background: #fff; border-radius: 16px; padding: 8px 12px; font-size: 14px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .lbcv-btn:hover { background: #f9fafb; }
+    .lbcv-row { display: flex; gap: 8px; align-items: center; }
+    .lbcv-row-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .lbcv-flex-1 { flex: 1; }
+    .lbcv-badge { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; padding: 4px 8px; border-radius: 999px; background: #f3f4f6; }
+    .lbcv-tag { font-size: 12px; background: #f3f4f6; padding: 4px 8px; border-radius: 999px; }
+    .lbcv-list { display: grid; gap: 12px; grid-template-columns: 1fr; }
+    @media(min-width: 1200px){ .lbcv-list { grid-template-columns: repeat(3, 1fr); } }
+    .lbcv-item-time { margin-left: auto; color: #9ca3af; font-size: 11px; }
+    .lbcv-danger { color: #dc2626; }
+    .lbcv-hidden { display: none; }
+    .lbcv-kbd { background:#f3f4f6; border-radius:6px; padding: 0 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span><span class="sub">MWA LegacyBuiltCO</span></div>
+    <div class="title">Content Vault v3.2.9</div>
+    <div class="sub">Offline-first. Generators. JSON import/export. Calendar handoff.</div>
+
+    <!-- Mount point -->
+    <section id="lb-content-vault" class="lbcv-container"></section>
+
+    <div class="footer">Tip: Use merge tags like <span class="lbcv-kbd">{{brand}}</span> and <span class="lbcv-kbd">{{cta}}</span> to auto-merge your brand.</div>
+  </div>
+
+  <!-- Vanilla JS Content Vault -->
+  <script>
+  (() => {
+    const STORAGE_KEYS = { ITEMS: 'lb:cv:items', BRAND: 'lb:brand' };
+
+    const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const now = () => Date.now();
+    const el = (tag, attrs = {}, html = '') => {
+      const n = document.createElement(tag);
+      for (const [k,v] of Object.entries(attrs)) { if (k==='class') n.className=v; else if(k==='for') n.htmlFor=v; else n.setAttribute(k,v); }
+      if (html) n.innerHTML = html;
+      return n;
+    };
+    const fmt = (ts) => new Date(ts).toLocaleString();
+
+    function loadBrand(){
+      try{ return JSON.parse(localStorage.getItem(STORAGE_KEYS.BRAND)||'null') || {
+        brand: 'MWA LegacyBuiltCO',
+        cta: 'DM "COMMAND" for access',
+        audience: 'Gen-X rebuilders, side-hustlers, digital entrepreneurs',
+        pillars: ['Authenticity']
+      }; } catch { return { brand:'MWA LegacyBuiltCO', cta:'DM "COMMAND" for access', audience:'Gen-X rebuilders, side-hustlers, digital entrepreneurs', pillars:['Authenticity']}; }
+    }
+    function saveBrand(b){ localStorage.setItem(STORAGE_KEYS.BRAND, JSON.stringify(b)); }
+    function loadItems(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEYS.ITEMS)||'[]'); }catch{ return []; } }
+    function persist(items){ localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items)); }
+
+    function applyMerge(text, brand){
+      return text
+        .replaceAll('{{brand}}', brand.brand)
+        .replaceAll('{{cta}}', brand.cta)
+        .replaceAll('{{audience}}', brand.audience)
+        .replaceAll('{{pillar}}', brand.pillars?.[0] || 'LegacyBuilt');
+    }
+
+    function hashtagSuggest(topic='digital freedom', audience='GenX'){
+      const base=['#LegacyBuilt','#BuiltNeverGiven','#DigitalFreedom','#WiFiWillpowerWealth','#SideHustle','#GenX','#UGCCreator','#AffiliateMarketing','#MindsetMatters'];
+      const topical=String(topic).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0,3).map(w=>`#${w}`);
+      const audienceTag = audience ? [`#${audience}`] : [];
+      return [...new Set([...topical, ...audienceTag, ...base])].join(' ');
+    }
+
+    function smartCaption(hook, benefit, cta, vibe='bold'){
+      const openers={ bold:['Read this twice.','Stop scrolling.','Real talk.','Bookmark this.'], soft:['Little nudge.','Note to future you.','Gentle reminder.']};
+      const opener=(openers[vibe]||openers.bold)[Math.floor(Math.random()*4)];
+      return `${opener} ${hook}\n\nHere’s why it matters: ${benefit}\n\nNext step: ${cta}`;
+    }
+
+    function postGenerator({angle='proof', brand, audience, pillar}){
+      const angles={
+        proof: `I built this from $130 and a fifth‑wheel Wi‑Fi signal. ${pillar} wasn’t a quote — it was my strategy. If you’re ${audience}, stop renting your future. Build assets that move with you. {{cta}}`,
+        teach: `Most people overcomplicate content. Use this: Hook → Story → Proof → Offer. Keep a vault of repeatable wins and remix them. That’s how {{brand}} scales without burnout. {{cta}}`,
+        disrupt: `Your job isn’t your plan B. It’s the investor for your plan A. Stack skills, stack systems, stack receipts. Then let the receipts talk. {{cta}}`
+      };
+      return applyMerge(angles[angle]||angles.proof, {...brand, audience, pillars:[pillar]});
+    }
+
+    // STATE
+    let items = loadItems();
+    let brand = loadBrand();
+    let query = '';
+    let tagFilter = '';
+    let editingId = null;
+
+    // ROOT
+    const root = document.getElementById('lb-content-vault');
+    if (!root) return;
+
+    function render(){
+      root.innerHTML='';
+
+      const h = el('div');
+      h.appendChild(el('div',{class:'lbcv-h1'}, 'Content Vault '));
+      h.appendChild(el('div',{class:'lbcv-muted'}, 'v3.2.9 — Offline‑first. JSON import/export. Calendar handoff.'));
+      root.appendChild(h);
+
+      const brandCard = el('div',{class:'lbcv-card'});
+      const grid = el('div',{class:'lbcv-grid lbcv-grid-4'});
+      const inBrand = el('input',{class:'lbcv-input',placeholder:'Brand name',value:brand.brand});
+      const inCTA = el('input',{class:'lbcv-input',placeholder:'Default CTA',value:brand.cta});
+      const inAudience = el('input',{class:'lbcv-input',placeholder:'Primary audience',value:brand.audience});
+      const inPillar = el('input',{class:'lbcv-input',placeholder:'Core pillar',value:brand.pillars[0]||''});
+      [inBrand,inCTA,inAudience,inPillar].forEach(x=>grid.appendChild(x));
+      brandCard.appendChild(grid);
+      root.appendChild(brandCard);
+
+      const compose = el('div',{class:'lbcv-card',style:'margin-top:12px;'});
+      const row1 = el('div',{class:'lbcv-row'});
+
+      const typeSel = el('select',{class:'lbcv-select'});
+      typeSel.innerHTML = '<option value="post">Post</option><option value="caption">Caption</option><option value="hashtags">Hashtags</option><option value="template">Template</option>';
+      const titleIn = el('input',{class:'lbcv-input lbcv-flex-1',placeholder:'Title'});
+      const tagsIn = el('input',{class:'lbcv-input',placeholder:'Tags (comma-separated)'});
+
+      row1.appendChild(typeSel); row1.appendChild(titleIn); row1.appendChild(tagsIn);
+
+      const bodyTa = el('textarea',{class:'lbcv-textarea',placeholder:'Write or paste here... Use merge tags: {{brand}} {{cta}} {{audience}} {{pillar}}'});
+
+      const row2 = el('div',{class:'lbcv-row'});
+      const btnPostGen = el('button',{class:'lbcv-btn'},'+ Post Generator');
+      const btnCaptionGen = el('button',{class:'lbcv-btn'},'+ Caption Generator');
+      const btnHashtagGen = el('button',{class:'lbcv-btn'},'+ Hashtag Generator');
+      const flex1 = el('div',{class:'lbcv-flex-1'});
+      const btnSave = el('button',{class:'lbcv-btn'}, editingId? 'Update' : 'Save');
+
+      row2.appendChild(btnPostGen); row2.appendChild(btnCaptionGen); row2.appendChild(btnHashtagGen); row2.appendChild(flex1); row2.appendChild(btnSave);
+
+      compose.appendChild(row1); compose.appendChild(bodyTa); compose.appendChild(row2);
+
+      const editHint = el('div',{class:'lbcv-muted lbcv-hidden'});
+      editHint.textContent = 'Editing… press Cancel to stop.';
+      compose.appendChild(editHint);
+
+      root.appendChild(compose);
+
+      const tools = el('div',{class:'lbcv-row lbcv-card',style:'margin-top:12px;'});
+      const search = el('input',{class:'lbcv-input lbcv-flex-1', placeholder:'Search your vault...', value:query});
+      const sel = el('select',{class:'lbcv-select'});
+      const tags = Array.from(new Set(items.flatMap(i=>i.tags))).sort();
+      sel.innerHTML = '<option value="">All tags</option>' + tags.map(t=>`<option value="${t}">${t}</option>`).join('');
+      sel.value = tagFilter;
+      const btnExport = el('button',{class:'lbcv-btn'},'Export');
+      const btnImport = el('button',{class:'lbcv-btn'},'Import');
+      const file = el('input',{type:'file',accept:'application/json',class:'lbcv-hidden'});
+
+      tools.appendChild(search); tools.appendChild(sel); tools.appendChild(btnExport); tools.appendChild(btnImport); tools.appendChild(file);
+      root.appendChild(tools);
+
+      const list = el('div',{class:'lbcv-list',style:'margin-top:12px;'});
+
+      const filtered = items
+        .filter(i => (!query || (i.title + ' ' + i.body).toLowerCase().includes(query.toLowerCase())) && (!tagFilter || i.tags.includes(tagFilter)))
+        .sort((a,b)=> ( (b.starred===a.starred) ? b.updatedAt - a.updatedAt : (b.starred?1:0) - (a.starred?1:0)));
+
+      if (!filtered.length){
+        const empty = el('div',{class:'lbcv-card lbcv-muted'},'No items yet. Generate something or paste a win — then Save.');
+        list.appendChild(empty);
+      }
+
+      filtered.forEach(item => {
+        const card = el('div',{class:'lbcv-card'});
+        const r1 = el('div',{class:'lbcv-row'});
+        r1.appendChild(el('span',{class:'lbcv-badge'}, item.type));
+        r1.appendChild(el('div',{class:'lbcv-flex-1',style:'font-weight:600;'}, item.title));
+        const star = el('button',{class:'lbcv-btn',title:item.starred?'Unstar':'Star'}, item.starred ? '★' : '☆');
+        const time = el('span',{class:'lbcv-item-time'}, fmt(item.updatedAt));
+        r1.appendChild(star); r1.appendChild(time);
+
+        const pre = el('pre'); pre.style.whiteSpace='pre-wrap'; pre.style.fontSize='13px'; pre.style.lineHeight='1.5'; pre.textContent=item.body;
+
+        const tagsRow = el('div',{class:'lbcv-row-wrap'});
+        item.tags.forEach(t => tagsRow.appendChild(el('span',{class:'lbcv-tag'}, `#${t}`)) );
+
+        const r2 = el('div',{class:'lbcv-row-wrap',style:'margin-top:8px;'});
+        const bCopy = el('button',{class:'lbcv-btn'},'Copy');
+        const bCal = el('button',{class:'lbcv-btn'},'To Calendar');
+        const bEdit = el('button',{class:'lbcv-btn'},'Edit');
+        const bDel = el('button',{class:'lbcv-btn lbcv-danger'},'Delete');
+
+        r2.appendChild(bCopy); r2.appendChild(bCal); r2.appendChild(bEdit); r2.appendChild(bDel);
+
+        card.appendChild(r1); card.appendChild(pre); card.appendChild(tagsRow); card.appendChild(r2);
+        list.appendChild(card);
+
+        star.onclick = () => { item.starred = !item.starred; item.updatedAt = now(); persist(items); render(); };
+        bCopy.onclick = async () => { try{ await navigator.clipboard.writeText(item.body); }catch(e){} };
+        bCal.onclick = () => {
+          const when = new Date(); when.setMinutes(when.getMinutes()+5);
+          const detail = { title: item.title, body: item.body, when: when.toISOString(), tags: item.tags };
+          window.dispatchEvent(new CustomEvent('contentvault:send-to-calendar', { detail }));
+        };
+        bEdit.onclick = () => {
+          editingId = item.id; editHint.classList.remove('lbcv-hidden');
+          typeSel.value = item.type; titleIn.value = item.title; bodyTa.value = item.body; tagsIn.value = item.tags.join(', '); btnSave.textContent='Update';
+        };
+        bDel.onclick = () => { items = items.filter(i=>i.id!==item.id); persist(items); render(); };
+      });
+
+      root.appendChild(list);
+
+      inBrand.oninput = () => { brand.brand = inBrand.value; saveBrand(brand); };
+      inCTA.oninput = () => { brand.cta = inCTA.value; saveBrand(brand); };
+      inAudience.oninput = () => { brand.audience = inAudience.value; saveBrand(brand); };
+      inPillar.oninput = () => { brand.pillars[0] = inPillar.value; saveBrand(brand); };
+
+      btnPostGen.onclick = () => { bodyTa.value = postGenerator({ angle:'proof', brand, audience:brand.audience, pillar: brand.pillars[0] }); typeSel.value='post'; if(!titleIn.value) titleIn.value='Post'; };
+      btnCaptionGen.onclick = () => {
+        const text = smartCaption('What if your phone became your paycheck?','A system that stores your winning scripts, templates, and proof so you can post in minutes — not hours.', brand.cta, 'bold');
+        bodyTa.value = applyMerge(text, brand); typeSel.value='caption'; if(!titleIn.value) titleIn.value='Caption';
+      };
+      btnHashtagGen.onclick = () => { bodyTa.value = hashtagSuggest('digital freedom','GenX'); typeSel.value='hashtags'; if(!titleIn.value) titleIn.value='Hashtag Set'; };
+
+      btnSave.onclick = () => {
+        const it = {
+          id: editingId || uid(),
+          type: typeSel.value,
+          title: titleIn.value || `Untitled ${typeSel.value}`,
+          body: bodyTa.value,
+          tags: String(tagsIn.value||'').split(',').map(t=>t.trim()).filter(Boolean),
+          starred: false,
+          createdAt: now(),
+          updatedAt: now(),
+        };
+        if (editingId){
+          items = items.map(i => i.id===editingId ? { ...i, ...it, createdAt: i.createdAt } : i);
+        } else {
+          items = [it, ...items];
+        }
+        editingId = null; editHint.classList.add('lbcv-hidden'); btnSave.textContent='Save';
+        titleIn.value=''; tagsIn.value=''; bodyTa.value='';
+        persist(items); render();
+      };
+
+      search.oninput = () => { query = search.value; render(); };
+      sel.oninput = () => { tagFilter = sel.value; render(); };
+      btnExport.onclick = () => {
+        const blob = new Blob([JSON.stringify(items,null,2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href=url; a.download='legacybuilt-content-vault.json'; a.click(); URL.revokeObjectURL(url);
+      };
+      btnImport.onclick = () => file.click();
+      file.onchange = (e) => {
+        const f = e.target.files?.[0]; if(!f) return; const r = new FileReader();
+        r.onload = () => { try { const parsed = JSON.parse(String(r.result||'[]')); if(Array.isArray(parsed)) { items = parsed; persist(items); render(); } } catch(e){} };
+        r.readAsText(f); e.target.value='';
+      };
+    }
+
+    render();
+
+    // Register service worker for offline
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(()=>{});
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

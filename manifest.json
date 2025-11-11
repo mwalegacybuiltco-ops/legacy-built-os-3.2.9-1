@@ -1,0 +1,20 @@
+{
+  "name": "LegacyBuilt Content Vault v3.2.9",
+  "short_name": "LB Vault",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#16161a",
+  "theme_color": "#16161a",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
